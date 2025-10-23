@@ -8,6 +8,15 @@ export interface TariffData {
   coefficient: number;
   tariff_type: string;
   region?: string;
+  warehouse_name?: string;
+  box_delivery_base?: string;
+  box_delivery_liter?: string;
+  box_delivery_marketplace_base?: string;
+  box_delivery_marketplace_coef?: string;
+  box_delivery_marketplace_liter?: string;
+  box_storage_base?: string;
+  box_storage_coef?: string;
+  box_storage_liter?: string;
   weight_from?: number;
   weight_to?: number;
   price?: number;
@@ -16,7 +25,6 @@ export interface TariffData {
 }
 
 export interface WBApiResponse {
-  // TODO: Определить после изучения реального API
   data: TariffData[];
   timestamp: string;
   status: string;
@@ -25,10 +33,11 @@ export interface WBApiResponse {
 export interface GoogleSheetsConfig {
   spreadsheetId: string;
   sheetName: string;
-  credentials: {
+  credentials?: {
     client_email: string;
     private_key: string;
   };
+  credentialsPath?: string;
 }
 
 export interface TariffServiceConfig {

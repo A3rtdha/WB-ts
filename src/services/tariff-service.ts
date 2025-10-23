@@ -6,15 +6,17 @@ import { WBApiService } from './wb-api.js';
 import { GoogleSheetsService } from './google-sheets.js';
 import { TariffData, TariffServiceConfig } from '#types/tariff.js';
 import knex from '#postgres/knex.js';
+import * as cron from 'node-cron';
 
 export class TariffService {
   private wbApi: WBApiService;
   private googleSheets: GoogleSheetsService;
   private config: TariffServiceConfig;
+  private cronJob: cron.ScheduledTask | null = null;
   
   constructor(config: TariffServiceConfig) {
     this.config = config;
-    this.wbApi = new WBApiService();
+    this.wbApi = new WBApiService(process.env.WB_API_KEY);
     this.googleSheets = new GoogleSheetsService(config.googleSheets);
   }
   
@@ -30,14 +32,21 @@ export class TariffService {
       console.log('Данные получены от WB API');
       
       // 2. Парсинг и валидация данных
-      const tariffs = this.wbApi.parseTariffData(wbData);
-      console.log(`Получено ${tariffs.length} тарифов`);
+      const wbTariffs = this.wbApi.parseTariffData(wbData);
+      console.log(`Получено ${wbTariffs.length} тарифов`);
       
-      // 3. Сохранение в БД (обновление существующих за день)
+      // 3. Преобразование в TariffData с добавлением даты
+      const today = new Date().toISOString().split('T')[0];
+      const tariffs: TariffData[] = wbTariffs.map(tariff => ({
+        ...tariff,
+        date: today
+      }));
+      
+      // 4. Сохранение в БД (обновление существующих за день)
       await this.saveTariffsToDB(tariffs);
       console.log('Тарифы сохранены в БД');
       
-      // 4. Обновление Google Sheets
+      // 5. Обновление Google Sheets
       await this.googleSheets.updateTariffsInSheets(tariffs);
       console.log('Google Sheets обновлены');
       
@@ -59,13 +68,8 @@ export class TariffService {
     // Удаляем существующие данные за сегодня
     await knex('tariffs').where('date', today).del();
     
-    // Добавляем новые данные
-    const tariffsWithDate = tariffs.map(tariff => ({
-      ...tariff,
-      date: today
-    }));
-    
-    await knex('tariffs').insert(tariffsWithDate);
+    // Добавляем новые данные (дата уже добавлена в tariffs)
+    await knex('tariffs').insert(tariffs);
   }
   
   /**
@@ -79,15 +83,43 @@ export class TariffService {
   
   /**
    * Запуск планировщика
-   * TODO: Реализовать с помощью node-cron или аналогичной библиотеки
+   * Ежечасное выполнение обновления тарифов
    */
   startScheduler(): void {
     console.log('Планировщик запущен');
-    console.log(`Интервал обновления: ${this.config.updateInterval} часов`);
+    console.log('Расписание: каждый час в 0 минут');
     
-    // TODO: Реализовать реальный планировщик
-    setInterval(() => {
-      this.updateTariffs();
-    }, this.config.updateInterval * 60 * 60 * 1000);
+    // Создаем cron задачу: каждый час в 0 минут
+    this.cronJob = cron.schedule('0 * * * *', async () => {
+      console.log('Выполнение запланированного обновления тарифов...');
+      try {
+        await this.updateTariffs();
+        console.log('Запланированное обновление завершено успешно');
+      } catch (error) {
+        console.error('Ошибка в запланированном обновлении:', error);
+      }
+    });
+    
+    console.log('Планировщик настроен и запущен');
+  }
+  
+  /**
+   * Остановка планировщика
+   */
+  stopScheduler(): void {
+    if (this.cronJob) {
+      this.cronJob.stop();
+      this.cronJob = null;
+      console.log('Планировщик остановлен');
+    }
+  }
+  
+  /**
+   * Ручной запуск обновления (для тестирования)
+   */
+  async runManualUpdate(): Promise<void> {
+    console.log('Ручной запуск обновления тарифов...');
+    await this.updateTariffs();
+    console.log('Ручное обновление завершено');
   }
 }

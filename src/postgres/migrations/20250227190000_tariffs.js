@@ -9,16 +9,26 @@ export async function up(knex) {
         table.decimal("coefficient", 10, 4).notNullable();
         table.string("tariff_type", 50).notNullable();
         table.string("region", 100);
+        table.string("warehouse_name", 100);
+        table.string("box_delivery_base", 20);
+        table.string("box_delivery_liter", 20);
+        table.string("box_delivery_marketplace_base", 20);
+        table.string("box_delivery_marketplace_coef", 20);
+        table.string("box_delivery_marketplace_liter", 20);
+        table.string("box_storage_base", 20);
+        table.string("box_storage_coef", 20);
+        table.string("box_storage_liter", 20);
         table.decimal("weight_from", 8, 2);
         table.decimal("weight_to", 8, 2);
         table.decimal("price", 10, 2);
         table.timestamp("created_at").defaultTo(knex.fn.now());
         table.timestamp("updated_at").defaultTo(knex.fn.now());
-        
+
         // Индексы для оптимизации запросов
         table.index(["date", "coefficient"]);
         table.index(["date", "tariff_type"]);
-        table.unique(["date", "tariff_type", "region", "weight_from", "weight_to"]);
+        table.index(["date", "region"]);
+        table.unique(["date", "tariff_type", "region", "warehouse_name"]);
     });
 }
 

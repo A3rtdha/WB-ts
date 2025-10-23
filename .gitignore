@@ -93,3 +93,6 @@ jspm_packages/
 
 # Local development
 .local
+
+# Task files (private notes)
+TASK.md
